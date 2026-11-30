@@ -86,6 +86,9 @@ function isAllowedReturnUrl(url: string): boolean {
   const prefixes = [
     'https://letstok.com/',
     'https://www.letstok.com/',
+    // LetsTok studio (Twins "Connect" page sends customers back here).
+    'https://studio-tools.letstok.com/',
+    'https://studio.letstok.com/',
     ...String(process.env.PUBLIC_RETURN_URL_PREFIXES || '')
       .split(',')
       .map((p) => p.trim())
