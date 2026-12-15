@@ -364,6 +364,10 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
               privacyStatus: settings.type,
               selfDeclaredMadeForKids:
                 settings.selfDeclaredMadeForKids === 'yes',
+              // "Altered or synthetic content" disclosure (AI-made videos).
+              ...((settings as any)?.ai_generated
+                ? { containsSyntheticMedia: true }
+                : {}),
             },
           },
           // googleapis pipes the media body, so a raw Buffer throws

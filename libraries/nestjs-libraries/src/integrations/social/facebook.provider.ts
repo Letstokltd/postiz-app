@@ -296,12 +296,50 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
     };
   }
 
+  /**
+   * Meta's "AI info" self-disclosure on a published Page post (Graph API
+   * v27: POST /{page-post-id} is_ai_generated). Best effort: a failure here
+   * never fails the publish.
+   */
+  private async labelAiGenerated(postId: string, accessToken: string) {
+    if (!postId) return;
+    try {
+      const res = await fetch(
+        `https://graph.facebook.com/v27.0/${postId}?access_token=${accessToken}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ is_ai_generated: true }),
+        }
+      );
+      if (!res.ok) {
+        console.warn(`[facebook] AI label failed for ${postId}: ${res.status} ${(await res.text()).slice(0, 200)}`);
+      }
+    } catch (e: any) {
+      console.warn(`[facebook] AI label failed for ${postId}: ${e?.message}`);
+    }
+  }
+
+  /** The Page post id behind a published video (POST /videos returns the video id). */
+  private async videoPostId(videoId: string, accessToken: string): Promise<string> {
+    try {
+      const res = await fetch(
+        `https://graph.facebook.com/v27.0/${videoId}?fields=post_id&access_token=${accessToken}`
+      );
+      const j: any = await res.json();
+      return j?.post_id ? String(j.post_id) : '';
+    } catch {
+      return '';
+    }
+  }
+
   async post(
     id: string,
     accessToken: string,
     postDetails: PostDetails<FacebookDto>[]
   ): Promise<PostResponse[]> {
     const [firstPost] = postDetails;
+    const aiGenerated = !!(firstPost?.settings as any)?.ai_generated;
 
     let finalId = '';
     let finalUrl = '';
@@ -352,7 +390,11 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
             {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ video_id, upload_phase: 'finish' }),
+              body: JSON.stringify({
+                video_id,
+                upload_phase: 'finish',
+                ...(aiGenerated ? { is_ai_generated: true } : {}),
+              }),
             },
             'fb story finish'
           )
@@ -384,6 +426,9 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
           )
         ).json();
         finalId = String(finish.post_id ?? photoId);
+        if (aiGenerated && finish.post_id) {
+          await this.labelAiGenerated(String(finish.post_id), accessToken);
+        }
       }
 
       return [
@@ -421,6 +466,10 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
 
       finalUrl = 'https://www.facebook.com/reel/' + videoId;
       finalId = videoId;
+      if (aiGenerated) {
+        const postId = await this.videoPostId(videoId, accessToken);
+        await this.labelAiGenerated(postId || `${id}_${videoId}`, accessToken);
+      }
     } else {
       const uploadPhotos = !firstPost?.media?.length
         ? []
@@ -474,6 +523,10 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
 
       finalUrl = permalink_url;
       finalId = postId;
+      // Only posts with AI media get the label (a text/link post has none).
+      if (aiGenerated && uploadPhotos.length) {
+        await this.labelAiGenerated(postId, accessToken);
+      }
     }
 
     return [

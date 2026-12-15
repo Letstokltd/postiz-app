@@ -466,6 +466,11 @@ export class InstagramProvider
     const isStory = firstPost.settings.post_type === 'story';
     const isTrialReel = !!firstPost.settings.is_trial_reel;
     const isCarouselPost = (firstPost?.media?.length || 0) > 1;
+    // Meta's "AI info" label (is_ai_generated, Content Publishing API, Jun 2026).
+    // Set on the top-level container only: the single media or the carousel parent.
+    const aiLabel = (firstPost?.settings as any)?.ai_generated
+      ? `&is_ai_generated=true`
+      : ``;
     // Meta takes collaborators on the top-level container only (the single
     // media, or the CAROUSEL parent), never on carousel children.
     const collaborators =
@@ -519,7 +524,7 @@ export class InstagramProvider
         const { id: photoId } = await (
           await this.fetch(
             `https://${type}/v20.0/${id}/media?${mediaType}${isCarousel}${
-              isCarouselPost ? `` : collaborators
+              isCarouselPost ? `` : collaborators + aiLabel
             }${trialParams}&access_token=${accessToken}${caption}`,
             {
               method: 'POST',
@@ -579,7 +584,7 @@ export class InstagramProvider
             firstPost?.message
           )}&media_type=CAROUSEL&children=${encodeURIComponent(
             medias.join(',')
-          )}${collaborators}&access_token=${accessToken}`,
+          )}${collaborators}${aiLabel}&access_token=${accessToken}`,
           {
             method: 'POST',
           }
