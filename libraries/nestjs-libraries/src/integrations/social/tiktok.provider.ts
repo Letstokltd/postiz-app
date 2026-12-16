@@ -584,7 +584,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
                     disable_duet: !settings.duet,
                     disable_comment: !allowComment,
                     disable_stitch: !settings.stitch,
-                    is_aigc: settings.video_made_with_ai || false,
+                    is_aigc: !!(settings.video_made_with_ai || (settings as any).ai_generated),
                     brand_content_toggle:
                       settings.brand_content_toggle || false,
                     brand_organic_toggle:
