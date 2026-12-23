@@ -3,6 +3,7 @@ import OpenAI from 'openai';
 import { shuffle } from 'lodash';
 import { zodResponseFormat } from 'openai/helpers/zod';
 import { z } from 'zod';
+import { LUNA } from '@gitroom/nestjs-libraries/openai/openai.luna';
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY || 'sk-proj-',
@@ -35,7 +36,7 @@ export class OpenaiService {
     return (
       (
         await openai.chat.completions.parse({
-          model: 'gpt-4.1',
+          ...LUNA,
           messages: [
             {
               role: 'system',
@@ -56,7 +57,7 @@ export class OpenaiService {
     return (
       (
         await openai.chat.completions.parse({
-          model: 'gpt-4.1',
+          ...LUNA,
           messages: [
             {
               role: 'system',
@@ -74,40 +75,27 @@ export class OpenaiService {
   }
 
   async generatePosts(content: string) {
+    // Five variants of each, as separate requests.
+    const variants = (instructions: string) =>
+      Array.from({ length: 5 }, () =>
+        openai.chat.completions.create({
+          messages: [
+            { role: 'assistant', content: instructions },
+            { role: 'user', content: content! },
+          ],
+          temperature: 1,
+          ...LUNA,
+        })
+      );
+
     const posts = (
       await Promise.all([
-        openai.chat.completions.create({
-          messages: [
-            {
-              role: 'assistant',
-              content:
-                'Generate a Twitter post from the content without emojis in the following JSON format: { "post": string } put it in an array with one element',
-            },
-            {
-              role: 'user',
-              content: content!,
-            },
-          ],
-          n: 5,
-          temperature: 1,
-          model: 'gpt-4.1',
-        }),
-        openai.chat.completions.create({
-          messages: [
-            {
-              role: 'assistant',
-              content:
-                'Generate a thread for social media in the following JSON format: Array<{ "post": string }> without emojis',
-            },
-            {
-              role: 'user',
-              content: content!,
-            },
-          ],
-          n: 5,
-          temperature: 1,
-          model: 'gpt-4.1',
-        }),
+        ...variants(
+          'Generate a Twitter post from the content without emojis in the following JSON format: { "post": string } put it in an array with one element'
+        ),
+        ...variants(
+          'Generate a thread for social media in the following JSON format: Array<{ "post": string }> without emojis'
+        ),
       ])
     ).flatMap((p) => p.choices);
 
@@ -144,7 +132,7 @@ export class OpenaiService {
           content,
         },
       ],
-      model: 'gpt-4.1',
+      ...LUNA,
     });
 
     const { content: articleContent } = websiteContent.choices[0].message;
@@ -164,7 +152,7 @@ export class OpenaiService {
     const posts =
       (
         await openai.chat.completions.parse({
-          model: 'gpt-4.1',
+          ...LUNA,
           messages: [
             {
               role: 'system',
@@ -197,7 +185,7 @@ export class OpenaiService {
               return (
                 (
                   await openai.chat.completions.parse({
-                    model: 'gpt-4.1',
+                    ...LUNA,
                     messages: [
                       {
                         role: 'system',
@@ -233,7 +221,7 @@ export class OpenaiService {
         const parse =
           (
             await openai.chat.completions.parse({
-              model: 'gpt-4.1',
+              ...LUNA,
               messages: [
                 {
                   role: 'system',

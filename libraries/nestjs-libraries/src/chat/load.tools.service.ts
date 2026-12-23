@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { Agent } from '@mastra/core/agent';
-import { createOpenAI, openai } from '@ai-sdk/openai';
+import { createOpenAI } from '@ai-sdk/openai';
 import { Memory } from '@mastra/memory';
 import { pStore } from '@gitroom/nestjs-libraries/chat/mastra.store';
 import { array, object, string } from 'zod';
 import { ModuleRef } from '@nestjs/core';
 import { toolList } from '@gitroom/nestjs-libraries/chat/tools/tool.list';
 import dayjs from 'dayjs';
+import { LUNA, lunaFetch } from '@gitroom/nestjs-libraries/openai/openai.luna';
 
 export const AgentState = object({
   proverbs: array(string()).default([]),
@@ -42,9 +43,8 @@ export class LoadToolsService {
 
   async agent(apiKey?: string) {
     const tools = await this.loadTools();
-    const model = apiKey
-      ? createOpenAI({ apiKey })('gpt-4.1')
-      : openai('gpt-4.1');
+    // Without an apiKey the provider reads OPENAI_API_KEY itself.
+    const model = createOpenAI({ apiKey, fetch: lunaFetch })(LUNA.model);
 
     return new Agent({
       name: 'letstok-social',
