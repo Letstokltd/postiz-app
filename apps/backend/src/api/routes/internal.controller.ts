@@ -274,6 +274,46 @@ export class InternalController {
   }
 
   /**
+   * The LetsTok account was deleted for good. Removes its channels (with their
+   * scheduled posts and tokens), its library, and frees its e-mail. Posts that
+   * are already public stay on the networks. Succeeds when there is no account.
+   */
+  @Post('/account/delete')
+  async deleteAccount(
+    @Headers('x-internal-api-key') apiKey: string,
+    @Body() body: { firebaseUid: string }
+  ) {
+    this.assertInternalKey(apiKey);
+    const uid = body?.firebaseUid?.trim();
+    if (!uid) {
+      return { success: false, message: 'firebaseUid is required' };
+    }
+    try {
+      let channels = 0;
+      for (const orgId of await this._planSyncService.getOwnOrgIds(uid)) {
+        const list = await this._integrationRepository.getIntegrationsList(orgId);
+        for (const channel of list) {
+          const groups = await this._integrationService.getPostsForChannel(
+            orgId,
+            channel.id
+          );
+          for (const g of groups) {
+            await this._postsService.deletePost(orgId, g.group);
+          }
+          await this._integrationService.deleteChannel(orgId, channel.id);
+          channels++;
+        }
+      }
+      await this._planSyncService.eraseFirebaseUser(uid);
+      this.logger.log(`Erased account of firebaseUid=${uid} (${channels} channels)`);
+      return { success: true, channels };
+    } catch (err: any) {
+      this.logger.error(`account delete failed for ${uid}: ${err?.message}`);
+      return { success: false, message: err?.message ?? 'Account delete failed' };
+    }
+  }
+
+  /**
    * Delegated access ("Marketing Manager", LetsTok Studio feature): add the
    * manager's Postiz user to the client's org as ADMIN so they can manage
    * channels and post from the Postiz UI. Idempotent.

@@ -256,6 +256,70 @@ export class PlanSyncService {
     return { orgId: org.id, created: true, userCreated: true };
   }
 
+  /** The orgs this Firebase user created (never the ones they only manage). */
+  async getOwnOrgIds(firebaseUid: string): Promise<string[]> {
+    const user = await this._prisma.user.findFirst({
+      where: { providerName: Provider.FIREBASE, providerId: firebaseUid },
+      select: {
+        organizations: {
+          where: { role: Role.SUPERADMIN },
+          select: { organizationId: true },
+        },
+      },
+    });
+    return (user?.organizations || []).map((o) => o.organizationId);
+  }
+
+  /**
+   * The LetsTok account was deleted. Empties the user's own orgs, closes them
+   * for everybody, and releases the e-mail: (email, provider) is unique, so
+   * without this the same person could never connect a channel again.
+   * Channels are removed by the caller before (they also stop scheduled posts).
+   */
+  async eraseFirebaseUser(firebaseUid: string): Promise<void> {
+    const user = await this._prisma.user.findFirst({
+      where: { providerName: Provider.FIREBASE, providerId: firebaseUid },
+      select: { id: true },
+    });
+    if (!user) return;
+    const orgs = await this.getOwnOrgIds(firebaseUid);
+    const organizationId = { in: orgs };
+    const deletedAt = new Date();
+    await this._prisma.$transaction([
+      this._prisma.post.updateMany({ where: { organizationId, deletedAt: null }, data: { deletedAt } }),
+      this._prisma.media.updateMany({ where: { organizationId, deletedAt: null }, data: { deletedAt } }),
+      this._prisma.autoPost.updateMany({ where: { organizationId }, data: { active: false, deletedAt } }),
+      this._prisma.webhooks.updateMany({ where: { organizationId, deletedAt: null }, data: { deletedAt } }),
+      this._prisma.plugs.updateMany({ where: { organizationId }, data: { activated: false } }),
+      this._prisma.thirdParty.deleteMany({ where: { organizationId } }),
+      this._prisma.userOrganization.deleteMany({
+        where: { OR: [{ organizationId }, { userId: user.id }] },
+      }),
+      this._prisma.organization.updateMany({
+        where: { id: organizationId },
+        data: { name: 'Deleted account', apiKey: null },
+      }),
+      this._prisma.user.update({
+        where: { id: user.id },
+        data: {
+          email: `deleted-${user.id}@deleted.letstok.com`,
+          providerId: `deleted-${user.id}`,
+          name: null,
+          lastName: null,
+          bio: null,
+          pictureId: null,
+          ip: null,
+          agent: null,
+          activated: false,
+          sendSuccessEmails: false,
+          sendFailureEmails: false,
+          sendStreakEmails: false,
+        },
+      }),
+    ]);
+    await this.invalidateCache(firebaseUid);
+  }
+
   // ------------------------------------------------------------------
   // Delegated access ("Marketing Manager") — org membership sync.
   // Called by LetsTok Studio (server-v1) via /api/internal/delegations/*.
