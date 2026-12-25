@@ -7,10 +7,12 @@ import { agentCategories } from '@gitroom/nestjs-libraries/agent/agent.categorie
 import { z } from 'zod';
 import { agentTopics } from '@gitroom/nestjs-libraries/agent/agent.topics';
 import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.service';
+import { LUNA } from '@gitroom/nestjs-libraries/openai/openai.luna';
 
 const model = new ChatOpenAI({
   apiKey: process.env.OPENAI_API_KEY || 'sk-proj-',
-  model: 'gpt-4o-2024-08-06',
+  model: LUNA.model,
+  modelKwargs: { reasoning_effort: LUNA.reasoning_effort },
   temperature: 0,
 });
 

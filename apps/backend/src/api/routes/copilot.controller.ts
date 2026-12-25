@@ -25,6 +25,7 @@ import { Request, Response } from 'express';
 import { RuntimeContext } from '@mastra/core/di';
 import { CheckPolicies } from '@gitroom/backend/services/auth/permissions/permissions.ability';
 import { AuthorizationActions, Sections } from '@gitroom/backend/services/auth/permissions/permission.exception.class';
+import { LUNA, lunaFetch } from '@gitroom/nestjs-libraries/openai/openai.luna';
 
 export type ChannelsContext = {
   integrations: string;
@@ -66,8 +67,8 @@ export class CopilotController {
       endpoint: '/copilot/chat',
       runtime: new CopilotRuntime(),
       serviceAdapter: new OpenAIAdapter({
-        model: 'gpt-4.1',
-        openai: new OpenAI({ apiKey }) as any,
+        model: LUNA.model,
+        openai: new OpenAI({ apiKey, fetch: lunaFetch }) as any,
       }),
     });
 
@@ -114,8 +115,8 @@ export class CopilotController {
       endpoint: '/copilot/agent',
       runtime,
       serviceAdapter: new OpenAIAdapter({
-        model: 'gpt-4.1',
-        openai: new OpenAI({ apiKey }) as any,
+        model: LUNA.model,
+        openai: new OpenAI({ apiKey, fetch: lunaFetch }) as any,
       }),
     });
 

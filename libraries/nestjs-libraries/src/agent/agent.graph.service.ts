@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { MediaService } from '@gitroom/nestjs-libraries/database/prisma/media/media.service';
 import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
 import { GeneratorDto } from '@gitroom/nestjs-libraries/dtos/generator/generator.dto';
+import { LUNA } from '@gitroom/nestjs-libraries/openai/openai.luna';
 
 const tools = !process.env.TAVILY_API_KEY
   ? []
@@ -23,7 +24,8 @@ const toolNode = new ToolNode(tools);
 
 const model = new ChatOpenAI({
   apiKey: process.env.OPENAI_API_KEY || 'sk-proj-',
-  model: 'gpt-4.1',
+  model: LUNA.model,
+  modelKwargs: { reasoning_effort: LUNA.reasoning_effort },
   temperature: 0.7,
 });
 

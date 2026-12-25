@@ -19,6 +19,7 @@ import { TypedSearchAttributes } from '@temporalio/common';
 import {
   organizationId,
 } from '@gitroom/nestjs-libraries/temporal/temporal.search.attribute';
+import { LUNA } from '@gitroom/nestjs-libraries/openai/openai.luna';
 const parser = new Parser();
 
 interface WorkflowChannelsState {
@@ -37,7 +38,8 @@ interface WorkflowChannelsState {
 
 const model = new ChatOpenAI({
   apiKey: process.env.OPENAI_API_KEY || 'sk-proj-',
-  model: 'gpt-4.1',
+  model: LUNA.model,
+  modelKwargs: { reasoning_effort: LUNA.reasoning_effort },
   temperature: 0.7,
 });
 
