@@ -40,6 +40,10 @@ async function start() {
       ],
       origin: [
         ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : []),
+        // LetsTok Studio: the current address, and the dev site (there is one
+        // social site for both).
+        'https://studio.letstok.com',
+        'https://dev.studio-tools.letstok.com',
         'http://localhost:6274',
         'http://localhost:3000',
         'http://localhost:3001',
